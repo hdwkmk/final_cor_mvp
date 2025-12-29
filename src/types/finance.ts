@@ -7,12 +7,7 @@ export interface CompanyInfo {
     city: string;
     district: string;
   };
-  financialPreference: {
-    depositFocus: boolean;
-    loanFocus: boolean;
-    foreignExchange: boolean;
-    digitalChannel: boolean;
-  };
+  financialPreference: 'conservative' | 'investment' | 'loan' | '';
   fundPurpose: string;
 }
 

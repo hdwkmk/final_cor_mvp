@@ -18,12 +18,7 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
   const [formData, setFormData] = useState<CompanyInfo>({
     industry: { major: '', minor: '' },
     region: { city: '', district: '' },
-    financialPreference: {
-      depositFocus: false,
-      loanFocus: false,
-      foreignExchange: false,
-      digitalChannel: false,
-    },
+    financialPreference: '',
     fundPurpose: '',
   });
 
@@ -280,43 +275,28 @@ const RegionStep = ({ value, onChange }: RegionStepProps) => {
 };
 
 interface PreferenceStepProps {
-  value: {
-    depositFocus: boolean;
-    loanFocus: boolean;
-    foreignExchange: boolean;
-    digitalChannel: boolean;
-  };
-  onChange: (value: {
-    depositFocus: boolean;
-    loanFocus: boolean;
-    foreignExchange: boolean;
-    digitalChannel: boolean;
-  }) => void;
+  value: 'conservative' | 'investment' | 'loan' | '';
+  onChange: (value: 'conservative' | 'investment' | 'loan' | '') => void;
 }
 
 const PreferenceStep = ({ value, onChange }: PreferenceStepProps) => {
   const preferences = [
     {
-      key: 'depositFocus',
-      label: '예금 중심',
-      description: '안정적인 자금 운용과 예금 이자 수익 중시',
+      key: 'conservative' as const,
+      label: '보수적 안정형',
+      description: '예금과 안정적인 자산 운용을 중시하며, 리스크를 최소화하는 성향',
     },
     {
-      key: 'loanFocus',
-      label: '대출 중심',
-      description: '사업 확장을 위한 외부 자금 활용',
+      key: 'investment' as const,
+      label: '투자 활용형',
+      description: '여유 자금을 적극적으로 운용하여 수익을 추구하는 성향',
     },
     {
-      key: 'foreignExchange',
-      label: '외환 거래',
-      description: '수출입 또는 해외 거래 관련 외환 서비스 필요',
+      key: 'loan' as const,
+      label: '여신 확장형',
+      description: '외부 자금을 적극 활용하여 사업 확장과 성장을 추구하는 성향',
     },
-    {
-      key: 'digitalChannel',
-      label: '디지털 채널 위주',
-      description: '온라인/모바일 뱅킹 선호',
-    },
-  ] as const;
+  ];
 
   return (
     <div className="space-y-6">
@@ -325,7 +305,7 @@ const PreferenceStep = ({ value, onChange }: PreferenceStepProps) => {
           금융 이용 성향을 선택해주세요
         </h2>
         <p className="text-muted-foreground text-sm">
-          해당하는 항목을 모두 선택해주세요 (복수 선택 가능)
+          귀사의 금융 이용 스타일에 가장 가까운 유형을 선택해주세요
         </p>
       </div>
 
@@ -333,13 +313,11 @@ const PreferenceStep = ({ value, onChange }: PreferenceStepProps) => {
         {preferences.map((pref) => (
           <div
             key={pref.key}
-            onClick={() =>
-              onChange({ ...value, [pref.key]: !value[pref.key] })
-            }
+            onClick={() => onChange(pref.key)}
             className={cn(
-              'p-4 rounded-xl border-2 cursor-pointer transition-all duration-300',
-              value[pref.key]
-                ? 'border-accent bg-accent/10'
+              'p-5 rounded-xl border-2 cursor-pointer transition-all duration-300',
+              value === pref.key
+                ? 'border-accent bg-accent/10 shadow-glow'
                 : 'border-border hover:border-muted-foreground/30'
             )}
           >
@@ -347,15 +325,17 @@ const PreferenceStep = ({ value, onChange }: PreferenceStepProps) => {
               <div
                 className={cn(
                   'w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all',
-                  value[pref.key]
+                  value === pref.key
                     ? 'border-accent bg-accent'
                     : 'border-muted-foreground/30'
                 )}
               >
-                {value[pref.key] && <Check className="w-4 h-4 text-accent-foreground" />}
+                {value === pref.key && (
+                  <div className="w-2 h-2 rounded-full bg-accent-foreground" />
+                )}
               </div>
               <div>
-                <p className="font-medium text-foreground">{pref.label}</p>
+                <p className="font-semibold text-foreground">{pref.label}</p>
                 <p className="text-sm text-muted-foreground">{pref.description}</p>
               </div>
             </div>

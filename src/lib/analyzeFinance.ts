@@ -40,27 +40,33 @@ export const analyzeFinance = (companyInfo: CompanyInfo): FinanceAnalysisResult 
       diagnosisDescription = '다양한 금융 니즈를 균형있게 관리해야 하는 유형입니다.';
   }
 
-  // Add preferences to diagnosis
-  if (financialPreference.foreignExchange && fundPurpose !== 'forex') {
-    diagnosisType += ' + 외환 잠재 니즈';
+  // Add financial preference to diagnosis
+  const preferenceLabels = {
+    conservative: '보수적 안정형',
+    investment: '투자 활용형',
+    loan: '여신 확장형',
+  };
+  
+  if (financialPreference) {
+    diagnosisType += ` (${preferenceLabels[financialPreference]})`;
   }
 
   // Generate solutions based on analysis
   const baseSolutions = [];
 
-  // Always recommend based on primary purpose
-  if (fundPurpose === 'operation' || financialPreference.depositFocus) {
+  // Always recommend based on primary purpose and financial preference
+  if (fundPurpose === 'operation' || financialPreference === 'conservative') {
     baseSolutions.push({
       id: 'deposit-1',
       category: 'deposit' as const,
       name: '기업 정기예금 플러스',
       description: '안정적인 수익과 유동성을 동시에 확보할 수 있는 맞춤형 예금 상품입니다.',
-      matchScore: fundPurpose === 'operation' ? 92 : 78,
+      matchScore: financialPreference === 'conservative' ? 95 : (fundPurpose === 'operation' ? 92 : 78),
       icon: 'piggy-bank',
     });
   }
 
-  if (fundPurpose === 'facility' || financialPreference.loanFocus || fundPurpose === 'operation') {
+  if (fundPurpose === 'facility' || financialPreference === 'loan' || fundPurpose === 'operation') {
     baseSolutions.push({
       id: 'loan-1',
       category: 'loan' as const,
@@ -68,29 +74,41 @@ export const analyzeFinance = (companyInfo: CompanyInfo): FinanceAnalysisResult 
       description: fundPurpose === 'facility' 
         ? '설비 투자와 사업장 확장을 위한 중장기 대출 상품입니다.'
         : '일상적인 사업 운영을 위한 유연한 운전자금 대출입니다.',
-      matchScore: financialPreference.loanFocus || fundPurpose === 'facility' ? 94 : 85,
+      matchScore: financialPreference === 'loan' ? 96 : (fundPurpose === 'facility' ? 94 : 85),
       icon: 'credit-card',
     });
   }
 
-  if (fundPurpose === 'forex' || financialPreference.foreignExchange) {
+  if (fundPurpose === 'forex') {
     baseSolutions.push({
       id: 'forex-1',
       category: 'forex' as const,
       name: '수출입 외환 패키지',
       description: '환율 변동 리스크 관리와 수출입 대금 결제를 지원하는 종합 외환 서비스입니다.',
-      matchScore: fundPurpose === 'forex' ? 96 : 82,
+      matchScore: 96,
       icon: 'globe',
     });
   }
+  
+  // Add investment products for investment-focused preference
+  if (financialPreference === 'investment') {
+    baseSolutions.push({
+      id: 'invest-1',
+      category: 'deposit' as const,
+      name: '기업 자산운용 솔루션',
+      description: '여유 자금의 수익성을 극대화하는 맞춤형 자산운용 상품입니다.',
+      matchScore: 94,
+      icon: 'trending-up',
+    });
+  }
 
-  if (fundPurpose === 'cashManagement' || financialPreference.digitalChannel) {
+  if (fundPurpose === 'cashManagement') {
     baseSolutions.push({
       id: 'cash-1',
       category: 'cashManagement' as const,
       name: 'CMS 자금관리 서비스',
       description: '자동이체, 급여관리, 자금 모니터링을 통합 지원하는 디지털 자금관리 솔루션입니다.',
-      matchScore: fundPurpose === 'cashManagement' ? 95 : 80,
+      matchScore: 95,
       icon: 'refresh-cw',
     });
   }
@@ -127,7 +145,15 @@ export const analyzeFinance = (companyInfo: CompanyInfo): FinanceAnalysisResult 
   const regionName = getRegionLabel(region.city);
   const purposeName = fundPurposes.find(p => p.value === fundPurpose)?.label || '사업 운영';
 
-  const rationale = `입력하신 기업 정보와 유사한 ${regionName} 소재 ${industryName} 기업들은 ${purposeName}을 위해 ${solutions[0].name}과 ${solutions[1]?.name || '자금관리 서비스'}를 함께 이용하는 경우가 많습니다. 특히, ${financialPreference.digitalChannel ? '디지털 채널을 선호하는 기업일수록 자동화된 자금관리 서비스의 활용도가 높은 것으로 나타났습니다.' : '안정적인 자금 운용을 중시하는 기업들은 예금과 대출을 균형있게 활용하는 패턴을 보입니다.'}`;
+  const preferenceRationale = financialPreference === 'conservative' 
+    ? '안정적인 자금 운용을 중시하는 보수적 안정형 기업들은 예금 상품을 중심으로 리스크를 최소화하는 패턴을 보입니다.'
+    : financialPreference === 'investment'
+    ? '적극적인 자산 운용을 선호하는 투자 활용형 기업들은 여유 자금의 수익성을 극대화하는 전략을 활용합니다.'
+    : financialPreference === 'loan'
+    ? '성장을 위해 외부 자금을 적극 활용하는 여신 확장형 기업들은 다양한 대출 상품을 전략적으로 활용합니다.'
+    : '균형 잡힌 금융 전략으로 예금과 대출을 함께 활용하는 패턴을 보입니다.';
+
+  const rationale = `입력하신 기업 정보와 유사한 ${regionName} 소재 ${industryName} 기업들은 ${purposeName}을 위해 ${solutions[0].name}과 ${solutions[1]?.name || '자금관리 서비스'}를 함께 이용하는 경우가 많습니다. ${preferenceRationale}`;
 
   return {
     diagnosis: {

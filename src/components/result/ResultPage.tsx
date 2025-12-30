@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CompanyInfo, FinanceAnalysisResult } from '@/types/finance';
-import { industries, regions, fundPurposes } from '@/data/industries';
+import { industries, regions } from '@/data/industries';
+import { segmentInfo } from '@/data/surveyQuestions';
 import {
   ArrowRight,
   Building2,
@@ -15,6 +16,7 @@ import {
   Landmark,
   CheckCircle,
   Users,
+  BarChart3,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -35,6 +37,8 @@ export const ResultPage = ({ companyInfo, result, onRestart }: ResultPageProps) 
         return Globe;
       case 'cashManagement':
         return RefreshCw;
+      case 'investment':
+        return TrendingUp;
       default:
         return Wallet;
     }
@@ -50,6 +54,8 @@ export const ResultPage = ({ companyInfo, result, onRestart }: ResultPageProps) 
         return '외환';
       case 'cashManagement':
         return '자금관리';
+      case 'investment':
+        return '투자';
       default:
         return '기타';
     }
@@ -63,9 +69,7 @@ export const ResultPage = ({ companyInfo, result, onRestart }: ResultPageProps) 
     return regions.cities.find((c) => c.value === city)?.label || city;
   };
 
-  const getPurposeLabel = (purpose: string) => {
-    return fundPurposes.find((p) => p.value === purpose)?.label || purpose;
-  };
+  const segmentLabel = segmentInfo[companyInfo.segment].name;
 
   return (
     <div className="min-h-screen bg-background py-12 px-4">
@@ -96,8 +100,8 @@ export const ResultPage = ({ companyInfo, result, onRestart }: ResultPageProps) 
               <span className="text-sm font-medium">{getRegionLabel(companyInfo.region.city)}</span>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-accent/10">
-              <TrendingUp className="w-4 h-4 text-accent" />
-              <span className="text-sm font-medium">{getPurposeLabel(companyInfo.fundPurpose)}</span>
+              <BarChart3 className="w-4 h-4 text-accent" />
+              <span className="text-sm font-medium">{segmentLabel}</span>
             </div>
           </div>
         </Card>

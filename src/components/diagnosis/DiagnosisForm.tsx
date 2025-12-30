@@ -326,12 +326,9 @@ const SurveyStep = ({ value, onChange }: SurveyStepProps) => {
                         <div className="w-2 h-2 rounded-full bg-accent-foreground" />
                       )}
                     </div>
-                    <div>
-                      <p className="font-medium text-foreground">{option.label}</p>
-                      <p className="text-sm text-muted-foreground mt-0.5">
-                        {option.description}
-                      </p>
-                    </div>
+                    <p className="text-foreground leading-relaxed">
+                      {option.description}
+                    </p>
                   </div>
                 </div>
               ))}

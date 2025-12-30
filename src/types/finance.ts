@@ -1,3 +1,5 @@
+import { SegmentType } from '@/data/surveyQuestions';
+
 export interface CompanyInfo {
   industry: {
     major: string;
@@ -7,13 +9,8 @@ export interface CompanyInfo {
     city: string;
     district: string;
   };
-  financialPreference: {
-    depositFocus: boolean;
-    loanFocus: boolean;
-    foreignExchange: boolean;
-    digitalChannel: boolean;
-  };
-  fundPurpose: string;
+  surveyAnswers: Record<number, SegmentType>;
+  segment: SegmentType;
 }
 
 export interface DiagnosisResult {
@@ -24,7 +21,7 @@ export interface DiagnosisResult {
 
 export interface SolutionRecommendation {
   id: string;
-  category: 'deposit' | 'loan' | 'forex' | 'cashManagement';
+  category: 'deposit' | 'loan' | 'forex' | 'cashManagement' | 'investment';
   name: string;
   description: string;
   matchScore: number;

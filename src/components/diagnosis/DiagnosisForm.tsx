@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { industries, regions, fundPurposes } from '@/data/industries';
+import { industries, regions } from '@/data/industries';
+import { surveyQuestions, calculateSegment, SegmentType } from '@/data/surveyQuestions';
 import { CompanyInfo } from '@/types/finance';
-import { ArrowLeft, ArrowRight, Building2, MapPin, Wallet, Target, Check } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, MapPin, ClipboardList, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DiagnosisFormProps {
@@ -11,31 +12,24 @@ interface DiagnosisFormProps {
   onBack: () => void;
 }
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3;
 
 export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
   const [step, setStep] = useState<Step>(1);
-  const [formData, setFormData] = useState<CompanyInfo>({
+  const [formData, setFormData] = useState<Omit<CompanyInfo, 'segment'>>({
     industry: { major: '', minor: '' },
     region: { city: '', district: '' },
-    financialPreference: {
-      depositFocus: false,
-      loanFocus: false,
-      foreignExchange: false,
-      digitalChannel: false,
-    },
-    fundPurpose: '',
+    surveyAnswers: {},
   });
 
   const steps = [
     { id: 1, title: '업종 선택', icon: Building2 },
     { id: 2, title: '지역 선택', icon: MapPin },
-    { id: 3, title: '금융 성향', icon: Wallet },
-    { id: 4, title: '자금 목적', icon: Target },
+    { id: 3, title: '금융 성향 진단', icon: ClipboardList },
   ];
 
   const handleNext = () => {
-    if (step < 4) setStep((prev) => (prev + 1) as Step);
+    if (step < 3) setStep((prev) => (prev + 1) as Step);
     else handleSubmit();
   };
 
@@ -45,7 +39,8 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
   };
 
   const handleSubmit = () => {
-    onSubmit(formData);
+    const segment = calculateSegment(formData.surveyAnswers);
+    onSubmit({ ...formData, segment });
   };
 
   const canProceed = () => {
@@ -55,13 +50,13 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
       case 2:
         return formData.region.city !== '';
       case 3:
-        return true; // Optional
-      case 4:
-        return formData.fundPurpose !== '';
+        return Object.keys(formData.surveyAnswers).length === surveyQuestions.length;
       default:
         return false;
     }
   };
+
+  const answeredCount = Object.keys(formData.surveyAnswers).length;
 
   return (
     <div className="min-h-screen bg-background py-12 px-4">
@@ -124,17 +119,9 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
             />
           )}
           {step === 3 && (
-            <PreferenceStep
-              value={formData.financialPreference}
-              onChange={(financialPreference) =>
-                setFormData({ ...formData, financialPreference })
-              }
-            />
-          )}
-          {step === 4 && (
-            <PurposeStep
-              value={formData.fundPurpose}
-              onChange={(fundPurpose) => setFormData({ ...formData, fundPurpose })}
+            <SurveyStep
+              value={formData.surveyAnswers}
+              onChange={(surveyAnswers) => setFormData({ ...formData, surveyAnswers })}
             />
           )}
 
@@ -144,14 +131,21 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
               <ArrowLeft className="w-4 h-4 mr-2" />
               {step === 1 ? '처음으로' : '이전'}
             </Button>
-            <Button
-              variant="accent"
-              onClick={handleNext}
-              disabled={!canProceed()}
-            >
-              {step === 4 ? '진단 시작' : '다음'}
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
+            <div className="flex items-center gap-4">
+              {step === 3 && (
+                <span className="text-sm text-muted-foreground">
+                  {answeredCount}/{surveyQuestions.length} 응답 완료
+                </span>
+              )}
+              <Button
+                variant="accent"
+                onClick={handleNext}
+                disabled={!canProceed()}
+              >
+                {step === 3 ? '진단 시작' : '다음'}
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </div>
           </div>
         </Card>
       </div>
@@ -279,139 +273,68 @@ const RegionStep = ({ value, onChange }: RegionStepProps) => {
   );
 };
 
-interface PreferenceStepProps {
-  value: {
-    depositFocus: boolean;
-    loanFocus: boolean;
-    foreignExchange: boolean;
-    digitalChannel: boolean;
-  };
-  onChange: (value: {
-    depositFocus: boolean;
-    loanFocus: boolean;
-    foreignExchange: boolean;
-    digitalChannel: boolean;
-  }) => void;
+interface SurveyStepProps {
+  value: Record<number, SegmentType>;
+  onChange: (value: Record<number, SegmentType>) => void;
 }
 
-const PreferenceStep = ({ value, onChange }: PreferenceStepProps) => {
-  const preferences = [
-    {
-      key: 'depositFocus',
-      label: '예금 중심',
-      description: '안정적인 자금 운용과 예금 이자 수익 중시',
-    },
-    {
-      key: 'loanFocus',
-      label: '대출 중심',
-      description: '사업 확장을 위한 외부 자금 활용',
-    },
-    {
-      key: 'foreignExchange',
-      label: '외환 거래',
-      description: '수출입 또는 해외 거래 관련 외환 서비스 필요',
-    },
-    {
-      key: 'digitalChannel',
-      label: '디지털 채널 위주',
-      description: '온라인/모바일 뱅킹 선호',
-    },
-  ] as const;
-
+const SurveyStep = ({ value, onChange }: SurveyStepProps) => {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
         <h2 className="text-xl font-semibold text-foreground mb-2">
-          금융 이용 성향을 선택해주세요
+          금융 이용 성향 진단
         </h2>
         <p className="text-muted-foreground text-sm">
-          해당하는 항목을 모두 선택해주세요 (복수 선택 가능)
+          각 질문에 대해 귀사에 가장 가까운 답변을 선택해주세요
         </p>
       </div>
 
-      <div className="space-y-3">
-        {preferences.map((pref) => (
-          <div
-            key={pref.key}
-            onClick={() =>
-              onChange({ ...value, [pref.key]: !value[pref.key] })
-            }
-            className={cn(
-              'p-4 rounded-xl border-2 cursor-pointer transition-all duration-300',
-              value[pref.key]
-                ? 'border-accent bg-accent/10'
-                : 'border-border hover:border-muted-foreground/30'
-            )}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={cn(
-                  'w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all',
-                  value[pref.key]
-                    ? 'border-accent bg-accent'
-                    : 'border-muted-foreground/30'
-                )}
-              >
-                {value[pref.key] && <Check className="w-4 h-4 text-accent-foreground" />}
-              </div>
-              <div>
-                <p className="font-medium text-foreground">{pref.label}</p>
-                <p className="text-sm text-muted-foreground">{pref.description}</p>
-              </div>
+      <div className="space-y-8">
+        {surveyQuestions.map((q, index) => (
+          <div key={q.id} className="space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="flex-shrink-0 w-7 h-7 rounded-full bg-primary/10 text-primary text-sm font-semibold flex items-center justify-center">
+                {index + 1}
+              </span>
+              <h3 className="font-medium text-foreground leading-relaxed">
+                {q.question}
+              </h3>
             </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-interface PurposeStepProps {
-  value: string;
-  onChange: (value: string) => void;
-}
-
-const PurposeStep = ({ value, onChange }: PurposeStepProps) => {
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold text-foreground mb-2">
-          현재 가장 중요한 자금 목적은 무엇인가요?
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          주요 자금 니즈에 맞춰 최적의 솔루션을 추천합니다
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {fundPurposes.map((purpose) => (
-          <div
-            key={purpose.value}
-            onClick={() => onChange(purpose.value)}
-            className={cn(
-              'p-5 rounded-xl border-2 cursor-pointer transition-all duration-300',
-              value === purpose.value
-                ? 'border-accent bg-accent/10 shadow-glow'
-                : 'border-border hover:border-muted-foreground/30'
-            )}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={cn(
-                  'w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all',
-                  value === purpose.value
-                    ? 'border-accent bg-accent'
-                    : 'border-muted-foreground/30'
-                )}
-              >
-                {value === purpose.value && (
-                  <div className="w-2 h-2 rounded-full bg-accent-foreground" />
-                )}
-              </div>
-              <div>
-                <p className="font-semibold text-foreground">{purpose.label}</p>
-                <p className="text-sm text-muted-foreground">{purpose.description}</p>
-              </div>
+            <div className="space-y-2 ml-10">
+              {q.options.map((option) => (
+                <div
+                  key={option.type}
+                  onClick={() => onChange({ ...value, [q.id]: option.type })}
+                  className={cn(
+                    'p-4 rounded-xl border-2 cursor-pointer transition-all duration-300',
+                    value[q.id] === option.type
+                      ? 'border-accent bg-accent/10'
+                      : 'border-border hover:border-muted-foreground/30'
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={cn(
+                        'w-5 h-5 mt-0.5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0',
+                        value[q.id] === option.type
+                          ? 'border-accent bg-accent'
+                          : 'border-muted-foreground/30'
+                      )}
+                    >
+                      {value[q.id] === option.type && (
+                        <div className="w-2 h-2 rounded-full bg-accent-foreground" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">{option.label}</p>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        {option.description}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         ))}

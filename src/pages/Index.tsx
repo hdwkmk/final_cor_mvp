@@ -4,7 +4,8 @@ import { DiagnosisForm } from '@/components/diagnosis/DiagnosisForm';
 import { AnalysisLoading } from '@/components/diagnosis/AnalysisLoading';
 import { ResultPage } from '@/components/result/ResultPage';
 import { CompanyInfo, FinanceAnalysisResult } from '@/types/finance';
-import { analyzeFinance } from '@/lib/analyzeFinance';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 type AppState = 'landing' | 'form' | 'loading' | 'result';
 
@@ -22,11 +23,27 @@ const Index = () => {
     setAppState('loading');
   };
 
-  const handleAnalysisComplete = () => {
+  const handleAnalysisComplete = async () => {
     if (companyInfo) {
-      const result = analyzeFinance(companyInfo);
-      setAnalysisResult(result);
-      setAppState('result');
+      try {
+        const { data, error } = await supabase.functions.invoke('analyze-finance', {
+          body: { companyInfo },
+        });
+
+        if (error) {
+          console.error('Edge function error:', error);
+          toast.error('분석 중 오류가 발생했습니다. 다시 시도해주세요.');
+          setAppState('form');
+          return;
+        }
+
+        setAnalysisResult(data as FinanceAnalysisResult);
+        setAppState('result');
+      } catch (err) {
+        console.error('Analysis error:', err);
+        toast.error('분석 중 오류가 발생했습니다.');
+        setAppState('form');
+      }
     }
   };
 

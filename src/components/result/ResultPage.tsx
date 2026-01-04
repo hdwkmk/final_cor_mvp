@@ -136,7 +136,7 @@ export const ResultPage = ({ companyInfo, result, onRestart }: ResultPageProps) 
               const Icon = getCategoryIcon(solution.category);
               return (
                 <Card
-                  key={solution.id}
+                  key={solution.id || index}
                   className="p-6 shadow-card hover:shadow-card-hover transition-all duration-300 animate-scale-in"
                   style={{ animationDelay: `${0.3 + index * 0.1}s` }}
                 >

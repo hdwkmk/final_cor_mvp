@@ -144,7 +144,6 @@ export const analyzeFinance = (companyInfo: CompanyInfo): FinanceAnalysisResult 
     diagnosis: {
       type: diagnosisType,
       description: diagnosisDescription,
-      score: 85 + Math.floor(Math.random() * 10),
     },
     solutions,
     rationale: rationaleBySegment[segment],

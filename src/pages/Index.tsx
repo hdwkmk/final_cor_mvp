@@ -26,17 +26,34 @@ const Index = () => {
   const handleAnalysisComplete = async () => {
     if (companyInfo) {
       try {
-        const { data, error } = await supabase.functions.invoke('analyze-finance', {
-          body: { companyInfo },
-        });
+const { data, error } = await supabase.functions.invoke('analyze-finance', {
+  body: {
+    companyInfo, // ✅ stable | loan | investment 그대로 전달
+    // answers는 선택사항인데, 디버깅/추후 모델 개선용으로 같이 보내도 됨
+    // answers: companyInfo.surveyAnswers, 
+  },
+});
+
+
 
         if (error) {
-          console.error('Edge function error:', error);
-          toast.error('분석 중 오류가 발생했습니다. 다시 시도해주세요.');
-          setAppState('form');
-          return;
-        }
+  console.error('Edge function error:', error);
 
+  // ✅ 서버가 반환한 에러 바디(진짜 원인) 출력
+  try {
+    const text = await error.context.text();
+    console.error('Edge function error body:', text);
+  } catch (e) {
+    console.error('No error body available');
+  }
+
+  toast.error('분석 중 오류가 발생했습니다. 다시 시도해주세요.');
+  setAppState('form');
+  return;
+}
+
+
+        console.log('함수 호출 결과:', data);
         setAnalysisResult(data as FinanceAnalysisResult);
         setAppState('result');
       } catch (err) {

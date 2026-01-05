@@ -1,3 +1,5 @@
+// surveyQuestions.ts
+
 // CSV cluster 값과 매핑되는 세그먼트 타입
 export type SegmentType = 'loan' | 'investment' | 'stable';
 
@@ -122,24 +124,32 @@ export const surveyQuestions: SurveyQuestion[] = [
 ];
 
 // 세그먼트 정보 (CSV cluster 값과 매핑)
-export const segmentInfo: Record<SegmentType, { name: string; description: string; csvLabel: string }> = {
+export const segmentInfo: Record<
+  SegmentType,
+  { name: string; description: string; csvLabel: string }
+> = {
   loan: {
     name: '여신 확장형',
     csvLabel: '여신 확장형',
-    description: '사업 성장을 위해 외부 자금을 적극적으로 활용하는 유형입니다. 대출 상품과 자금 조달 솔루션에 높은 관심을 보입니다.',
+    description:
+      '사업 성장을 위해 외부 자금을 적극적으로 활용하는 유형입니다. 대출 상품과 자금 조달 솔루션에 높은 관심을 보입니다.',
   },
   investment: {
     name: '투자 활용형',
     csvLabel: '투자 활용형',
-    description: '여유 자금을 활용해 수익을 창출하고 자산을 성장시키는 데 관심이 높은 유형입니다. 투자 상품과 자산관리 서비스에 적합합니다.',
+    description:
+      '여유 자금을 활용해 수익을 창출하고 자산을 성장시키는 데 관심이 높은 유형입니다. 투자 상품과 자산관리 서비스에 적합합니다.',
   },
   stable: {
     name: '안정형',
     csvLabel: '안정형',
-    description: '현금 흐름의 안정성과 유동성을 최우선으로 생각하는 유형입니다. 예금 상품과 안정적인 자금관리 서비스를 선호합니다.',
+    description:
+      '현금 흐름의 안정성과 유동성을 최우선으로 생각하는 유형입니다. 예금 상품과 안정적인 자금관리 서비스를 선호합니다.',
   },
 };
 
+// ✅ 선택 결과(answers)로 최종 세그먼트 계산
+// - 동점이면 5번(성향 문항) 답을 우선
 export const calculateSegment = (answers: Record<number, SegmentType>): SegmentType => {
   const scores: Record<SegmentType, number> = {
     loan: 0,
@@ -151,16 +161,16 @@ export const calculateSegment = (answers: Record<number, SegmentType>): SegmentT
     scores[type]++;
   });
 
-  // Find the segment with highest score
-  let maxScore = 0;
-  let result: SegmentType = 'stable';
+  const max = Math.max(scores.loan, scores.investment, scores.stable);
 
-  (Object.entries(scores) as [SegmentType, number][]).forEach(([type, score]) => {
-    if (score > maxScore) {
-      maxScore = score;
-      result = type;
-    }
-  });
+  const tied = (Object.entries(scores) as [SegmentType, number][])
+    .filter(([, s]) => s === max)
+    .map(([t]) => t);
 
-  return result;
+  if (tied.length === 1) return tied[0];
+
+  const q5 = answers[5];
+  if (q5 && tied.includes(q5)) return q5;
+
+  return 'stable';
 };

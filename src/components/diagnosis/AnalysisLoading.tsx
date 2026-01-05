@@ -26,7 +26,7 @@ export const AnalysisLoading = ({ onComplete }: AnalysisLoadingProps) => {
         setTimeout(onComplete, 800);
         return prev;
       });
-    }, 1200);
+    }, 3600);
 
     return () => clearInterval(interval);
   }, [onComplete]);

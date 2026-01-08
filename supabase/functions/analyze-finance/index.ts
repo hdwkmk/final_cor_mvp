@@ -26,7 +26,6 @@ const FINANCIAL_COLUMNS = [
   "수익증권잔액",
   "신탁잔액",
   "퇴직연금잔액",
-  "여신한도금액",
   "여신_운전자금대출잔액",
   "여신_시설자금대출잔액",
   "외환_수출실적금액",
@@ -44,7 +43,6 @@ const COLUMN_CATEGORY: Record<FinancialColumn, string> = {
   "수익증권잔액": "investment",
   "신탁잔액": "investment",
   "퇴직연금잔액": "investment",
-  "여신한도금액": "loan",
   "여신_운전자금대출잔액": "loan",
   "여신_시설자금대출잔액": "loan",
   "외환_수출실적금액": "forex",
@@ -60,7 +58,6 @@ const COLUMN_SOLUTION_NAME: Record<FinancialColumn, string> = {
   "수익증권잔액": "수익증권",
   "신탁잔액": "신탁",
   "퇴직연금잔액": "퇴직연금",
-  "여신한도금액": "여신한도",
   "여신_운전자금대출잔액": "운전자금대출",
   "여신_시설자금대출잔액": "시설자금대출",
   "외환_수출실적금액": "외환(수출)",
@@ -125,17 +122,11 @@ interface CompanyInfoInput {
 // 캐시: CSV 레코드
 let cachedData: CompanyRecord[] | null = null;
 
-// 캐시: MF 모델
-let cachedMFModel: MFModel | null = null;
-let cachedMFModelDataSize: number | null = null;
-
 async function loadCSVData(): Promise<CompanyRecord[]> {
   if (cachedData) return cachedData;
 
   if (!CSV_URL) {
-    console.error(
-      "CSV_URL 환경변수가 비어있습니다. (예: https://.../storage/v1/object/public/.../data.csv)",
-    );
+    console.error("CSV_URL 환경변수가 비어있습니다.");
     return [];
   }
 
@@ -222,10 +213,14 @@ function parseCSVLine(line: string): string[] {
 }
 
 // ============================================================
-// ✅ 세그먼트 카운트 (CSV 기반)
+// ✅ 세그먼트 정규화/카운트
 // ============================================================
+function normalizeCluster(cluster: unknown): string {
+  return String(cluster ?? "").trim();
+}
+
 function getSegmentKey(cluster: unknown): SegmentKey | null {
-  const c = String(cluster ?? "").trim();
+  const c = normalizeCluster(cluster);
   const mapped = SEGMENT_MAP[c] ?? c;
   if (mapped === "stable" || mapped === "loan" || mapped === "investment") return mapped;
   return null;
@@ -248,36 +243,28 @@ function computeSegmentCounts(data: CompanyRecord[]) {
 }
 
 // ============================================================
-// 🧮 Matrix Factorization (SGD 기반)
+// 📌 세그먼트별 사용 통계
+// - usageRate: 사용률(0~1)
+// - avgValue: 사용 기업 평균금액
+// - count: 사용 기업 수
 // ============================================================
-interface MFModel {
-  segmentFactors: Record<string, number[]>;
-  columnFactors: Record<string, number[]>;
-}
-
 function calculateUsageRates(
   data: CompanyRecord[],
-  segment: string,
+  segment: SegmentKey,
 ): Record<FinancialColumn, { usageRate: number; avgValue: number; count: number }> {
-  const segmentData = data.filter((r) =>
-    SEGMENT_MAP[String(r.cluster)] === segment || String(r.cluster) === segment
-  );
+  // cluster 표기 흔들림 대응: getSegmentKey로 통일해서 비교
+  const segmentData = data.filter((r) => getSegmentKey(r.cluster) === segment);
   const totalCount = segmentData.length;
 
+  // 세그먼트 표본이 없으면 "0%" 같은 극단 대신 중립값(50%)로 반환 (UX 안전)
   if (totalCount === 0) {
     return FINANCIAL_COLUMNS.reduce((acc, col) => {
       acc[col] = { usageRate: 0.5, avgValue: 0, count: 0 };
       return acc;
-    }, {} as Record<
-      FinancialColumn,
-      { usageRate: number; avgValue: number; count: number }
-    >);
+    }, {} as Record<FinancialColumn, { usageRate: number; avgValue: number; count: number }>);
   }
 
-  const result = {} as Record<
-    FinancialColumn,
-    { usageRate: number; avgValue: number; count: number }
-  >;
+  const result = {} as Record<FinancialColumn, { usageRate: number; avgValue: number; count: number }>;
 
   for (const column of FINANCIAL_COLUMNS) {
     const usedRecords = segmentData.filter((r) => {
@@ -301,92 +288,10 @@ function calculateUsageRates(
   return result;
 }
 
-function trainMFModel(
-  data: CompanyRecord[],
-  k = 5,
-  iterations = 150,
-  lr = 0.05,
-  reg = 0.01,
-): MFModel {
-  console.log(`MF 학습 시작: k=${k}, iter=${iterations}, lr=${lr}, reg=${reg}`);
-
-  const segments: SegmentKey[] = ["stable", "loan", "investment"];
-
-  const segmentFactors: Record<string, number[]> = {};
-  const columnFactors: Record<string, number[]> = {};
-
-  for (const seg of segments) {
-    segmentFactors[seg] = Array.from({ length: k }, () => Math.random() * 0.1);
-  }
-  for (const col of FINANCIAL_COLUMNS) {
-    columnFactors[col] = Array.from({ length: k }, () => Math.random() * 0.1);
-  }
-
-  const usageMatrix: Record<string, Record<FinancialColumn, number>> = {};
-  for (const seg of segments) {
-    const rates = calculateUsageRates(data, seg);
-    usageMatrix[seg] = {} as Record<FinancialColumn, number>;
-    for (const col of FINANCIAL_COLUMNS) {
-      usageMatrix[seg][col] = 1 - rates[col].usageRate; // 미사용 비율
-    }
-  }
-
-  for (let iter = 0; iter < iterations; iter++) {
-    if (iter % 30 === 0) console.log(`MF 학습 진행: ${iter}/${iterations}`);
-
-    for (const seg of segments) {
-      for (const col of FINANCIAL_COLUMNS) {
-        const actual = usageMatrix[seg][col];
-
-        let predicted = 0;
-        for (let i = 0; i < k; i++) {
-          predicted += segmentFactors[seg][i] * columnFactors[col][i];
-        }
-
-        const error = actual - predicted;
-
-        for (let i = 0; i < k; i++) {
-          const segGrad = error * columnFactors[col][i] - reg * segmentFactors[seg][i];
-          const colGrad = error * segmentFactors[seg][i] - reg * columnFactors[col][i];
-
-          segmentFactors[seg][i] += lr * segGrad;
-          columnFactors[col][i] += lr * colGrad;
-        }
-      }
-    }
-  }
-
-  console.log("MF 학습 완료");
-  return { segmentFactors, columnFactors };
-}
-
-function getOrTrainMFModel(data: CompanyRecord[]): MFModel {
-  if (cachedMFModel && cachedMFModelDataSize === data.length) return cachedMFModel;
-  const model = trainMFModel(data, 5, 150, 0.05, 0.01);
-  cachedMFModel = model;
-  cachedMFModelDataSize = data.length;
-  return model;
-}
-
-function predictScores(model: MFModel, segment: string): Record<FinancialColumn, number> {
-  const scores = {} as Record<FinancialColumn, number>;
-  const segVec = model.segmentFactors[segment] || model.segmentFactors["stable"];
-
-  for (const col of FINANCIAL_COLUMNS) {
-    const colVec = model.columnFactors[col];
-    let score = 0;
-    for (let i = 0; i < segVec.length; i++) {
-      score += segVec[i] * colVec[i];
-    }
-
-    scores[col] = Math.min(100, Math.max(60, Math.round(score * 100 + 50)));
-  }
-
-  return scores;
-}
-
 // ============================================================
-// 🎯 추천 로직
+// 🎯 추천 로직 (요구사항 버전)
+// - "가장 많이 쓰는 것" Top4 추천
+// - 각 상품에 "동일 유형 기업 중 % 사용" 표기
 // ============================================================
 interface RecommendedSolution {
   id: string;
@@ -394,136 +299,74 @@ interface RecommendedSolution {
   category: string;
   name: string;
   description: string;
+
+  // 프론트 호환용: 사용률(0~100)
   matchScore: number;
+
+  // 신규 고객 화면용 필드
+  usedPct: number;
+  avgValue: number;
+  usedCount: number;
 }
 
-function generateRecommendations(
-  segment: string,
+function generateRecommendationsTopUsed(
+  segment: SegmentKey,
   data: CompanyRecord[],
-  topN = 5,
-): { solutions: RecommendedSolution[]; usageStats: Record<FinancialColumn, number> } {
-  let scores: Record<FinancialColumn, number>;
-  let usageStats: Record<FinancialColumn, number>;
+  topN = 4,
+): {
+  solutions: RecommendedSolution[];
+  usageStats: Record<FinancialColumn, number>;
+  usageDetail: Record<FinancialColumn, { usageRate: number; avgValue: number; count: number }>;
+} {
+  const usageDetail = calculateUsageRates(data, segment);
 
-  if (data.length > 0) {
-    console.log("MF 모델 사용 (data>0)");
-    const model = getOrTrainMFModel(data);
-    scores = predictScores(model, segment);
-
-    const usageRates = calculateUsageRates(data, segment);
-    usageStats = {} as Record<FinancialColumn, number>;
-    for (const col of FINANCIAL_COLUMNS) {
-      usageStats[col] = Math.round(usageRates[col].usageRate * 100);
-    }
-  } else {
-    console.log("휴리스틱 사용 (data==0)");
-    scores = getHeuristicScores(segment);
-    usageStats = FINANCIAL_COLUMNS.reduce((acc, col) => {
-      acc[col] = 50;
-      return acc;
-    }, {} as Record<FinancialColumn, number>);
+  const usageStats = {} as Record<FinancialColumn, number>;
+  for (const col of FINANCIAL_COLUMNS) {
+    usageStats[col] = Math.round(usageDetail[col].usageRate * 100);
   }
 
-  const sortedColumns = FINANCIAL_COLUMNS
-    .map((col) => ({ column: col, score: scores[col] }))
-    .sort((a, b) => b.score - a.score)
+  // ✅ TopN: 사용률 높은 순
+  const topUsed = FINANCIAL_COLUMNS
+    .map((col) => ({ col, usedPct: usageStats[col] }))
+    .sort((a, b) => b.usedPct - a.usedPct)
     .slice(0, topN);
 
-  const solutions: RecommendedSolution[] = sortedColumns.map((item, idx) => {
-    const col = item.column;
+  const solutions: RecommendedSolution[] = topUsed.map((item, idx) => {
+    const col = item.col;
     const category = COLUMN_CATEGORY[col];
-    const categoryLabel = CATEGORY_LABELS[category];
-    const usageRate = usageStats[col];
+
+    const usedPct = item.usedPct;
+    const avgValue = usageDetail[col]?.avgValue ?? 0;
+    const usedCount = usageDetail[col]?.count ?? 0;
 
     return {
       id: `rec_${idx + 1}`,
       column: col,
       category,
       name: COLUMN_SOLUTION_NAME[col],
-      description:
-        `해당 세그먼트 기업 중 ${100 - usageRate}%가 미활용 중인 영역입니다. ${categoryLabel} 영역에서 새로운 활용 기회가 있습니다.`,
-      matchScore: item.score,
+      description: `동일 유형 기업 중 ${usedPct}%가 사용 중입니다.`,
+      matchScore: usedPct,
+      usedPct,
+      avgValue,
+      usedCount,
     };
   });
 
-  return { solutions, usageStats };
-}
-
-function getHeuristicScores(segment: string): Record<FinancialColumn, number> {
-  const baseScores: Record<string, Record<FinancialColumn, number>> = {
-    stable: {
-      "요구불예금잔액": 40,
-      "거치식예금잔액": 55,
-      "적립식예금잔액": 60,
-      "수익증권잔액": 75,
-      "신탁잔액": 80,
-      "퇴직연금잔액": 70,
-      "여신한도금액": 85,
-      "여신_운전자금대출잔액": 80,
-      "여신_시설자금대출잔액": 90,
-      "외환_수출실적금액": 95,
-      "외환_수입실적금액": 95,
-      "신용카드사용금액": 50,
-      "체크카드사용금액": 45,
-    },
-    loan: {
-      "요구불예금잔액": 50,
-      "거치식예금잔액": 70,
-      "적립식예금잔액": 75,
-      "수익증권잔액": 80,
-      "신탁잔액": 85,
-      "퇴직연금잔액": 75,
-      "여신한도금액": 40,
-      "여신_운전자금대출잔액": 45,
-      "여신_시설자금대출잔액": 50,
-      "외환_수출실적금액": 70,
-      "외환_수입실적금액": 70,
-      "신용카드사용금액": 55,
-      "체크카드사용금액": 60,
-    },
-    investment: {
-      "요구불예금잔액": 60,
-      "거치식예금잔액": 50,
-      "적립식예금잔액": 55,
-      "수익증권잔액": 45,
-      "신탁잔액": 50,
-      "퇴직연금잔액": 45,
-      "여신한도금액": 75,
-      "여신_운전자금대출잔액": 80,
-      "여신_시설자금대출잔액": 85,
-      "외환_수출실적금액": 70,
-      "외환_수입실적금액": 65,
-      "신용카드사용금액": 60,
-      "체크카드사용금액": 55,
-    },
-  };
-
-  return baseScores[segment] || baseScores.stable;
+  return { solutions, usageStats, usageDetail };
 }
 
 // ============================================================
-// 📝 추천 근거 생성
+// 📝 "추천 근거" 대신 "이용 현황 안내(참고)" 멘트
 // ============================================================
 function generateRationale(
-  segment: string,
-  solutions: RecommendedSolution[],
-  usageStats: Record<FinancialColumn, number>,
+  segment: SegmentKey,
   totalCompanies: number,
 ): string {
-  const segmentInfo =
-    SEGMENT_INFO[segment as keyof typeof SEGMENT_INFO] || SEGMENT_INFO.stable;
-
-  const topSolution = solutions[0];
-  const usageRate = usageStats[topSolution.column] ?? 50;
-
-  const categoryLabels = [
-    ...new Set(solutions.slice(0, 3).map((s) => CATEGORY_LABELS[s.category])),
-  ];
+  const segmentInfo = SEGMENT_INFO[segment] ?? SEGMENT_INFO.stable;
 
   return `입력하신 설문 결과, 귀사는 ${segmentInfo.type}으로 분류되었습니다.\n\n` +
-    `동일 세그먼트의 기존 기업 ${totalCompanies.toLocaleString()}개사를 분석한 결과, ` +
-    `${topSolution.name} 영역의 활용률이 ${usageRate}%로 상대적으로 낮습니다.\n\n` +
-    `${categoryLabels.join(", ")} 영역에서 새로운 금융 활용 기회를 발견할 수 있습니다.`;
+    `아래 추천은 동일 유형 기업 ${totalCompanies.toLocaleString()}개사의 금융 이용 현황을 기준으로 ` +
+    `가장 많이 사용되는 상품 Top 4를 정리한 참고 정보입니다.`;
 }
 
 // ============================================================
@@ -540,14 +383,14 @@ export async function analyzeFinance(companyInfo: CompanyInfoInput) {
 
   const { counts: segmentCounts, unknown: unknownClusters } = computeSegmentCounts(data);
   const segmentCount = segmentCounts[segment] ?? 0;
+
+  // 표본(해당 세그먼트)이 있으면 그걸 쓰고, 없으면 전체로 fallback
   const totalCompanies = segmentCount > 0 ? segmentCount : data.length;
 
-  const { solutions, usageStats } = generateRecommendations(segment, data, 5);
+  const { solutions, usageStats, usageDetail } = generateRecommendationsTopUsed(segment, data, 4);
 
-  const diagnosis =
-    SEGMENT_INFO[segment as keyof typeof SEGMENT_INFO] || SEGMENT_INFO.stable;
-
-  const rationale = generateRationale(segment, solutions, usageStats, totalCompanies);
+  const diagnosis = SEGMENT_INFO[segment] ?? SEGMENT_INFO.stable;
+  const rationale = generateRationale(segment, totalCompanies);
 
   return {
     diagnosis: {
@@ -559,7 +402,15 @@ export async function analyzeFinance(companyInfo: CompanyInfoInput) {
       category: s.category,
       name: s.name,
       description: s.description,
+
+      // 기존 호환(원하면 프론트에서 안 써도 됨)
       matchScore: s.matchScore,
+
+      // 신규 고객 화면용
+      usedPct: s.usedPct,
+      avgValue: s.avgValue,
+      usedCount: s.usedCount,
+
       column: s.column,
     })),
     rationale,
@@ -570,11 +421,25 @@ export async function analyzeFinance(companyInfo: CompanyInfoInput) {
       segmentCounts,
       unknownClusters,
     },
+
+    // 전체 상품별 사용률(%)
     usageStats,
+
+    // 전체 상품별 상세 통계(사용률/평균/표본)
+    usageDetail: Object.fromEntries(
+      FINANCIAL_COLUMNS.map((col) => [
+        col,
+        {
+          usedPct: Math.round((usageDetail[col]?.usageRate ?? 0.5) * 100),
+          avgValue: usageDetail[col]?.avgValue ?? 0,
+          usedCount: usageDetail[col]?.count ?? 0,
+        },
+      ]),
+    ),
+
     debug: {
       csvUrlUsed: CSV_URL ? true : false,
       dataLength: data.length,
-      modelCached: cachedMFModel ? true : false,
     },
   };
 }
@@ -626,8 +491,7 @@ serve(async (req: Request) => {
         });
       }
 
-      // ⚠️ 여기서는 investment를 만들 수 없으니, 최소한 형태만 유지
-      // (프론트에서 companyInfo를 보내도록 바꾸면 investment도 정상 처리됨)
+      // ⚠️ 구버전은 investment를 만들 수 없음 (프론트에서 companyInfo로 전환 권장)
       resolvedCompanyInfo = {
         segment: answers.q5 === "Y" ? "stable" : "loan",
         industry: { major: answers.q1 ?? "", minor: answers.q2 ?? "" },

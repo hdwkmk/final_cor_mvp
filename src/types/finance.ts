@@ -1,4 +1,4 @@
-import { SegmentType } from '@/data/surveyQuestions';
+import { SegmentType } from "@/data/surveyQuestions";
 
 export interface CompanyInfo {
   industry: {
@@ -18,14 +18,24 @@ export interface DiagnosisResult {
   description: string;
 }
 
-// CSV 컬럼 기반 솔루션 추천
+// ✅ UI에서 쓰는 category에 맞춰 정리
+export type SolutionCategory =
+  | "deposit"
+  | "loan"
+  | "forex"
+  | "cashManagement" //(네 analyzeFinance에서 쓰고 있음)
+  | "investment"
+  | "card"; 
+
 export interface SolutionRecommendation {
   id: string;
-  category: 'deposit' | 'loan' | 'forex' | 'card' | 'investment';
-  name: string; // CSV 컬럼 기반 명칭 (예: 요구불예금, 운전자금대출)
+  category: SolutionCategory;
+  name: string;
   description: string;
-  matchScore: number; // 적합도 (0-100)
-  column?: string; // 원본 CSV 컬럼명
+  matchScore: number;
+  column?: string;
+
+  icon?: string; // ✅ 추가: analyzeFinance에서 icon 넣어도 타입 에러 안 남
 }
 
 export interface FinanceAnalysisResult {
@@ -36,5 +46,5 @@ export interface FinanceAnalysisResult {
     count: number;
     commonPattern: string;
   };
-  usageStats?: Record<string, number>; // 컬럼별 사용률 (디버깅용)
+  usageStats?: Record<string, number>;
 }

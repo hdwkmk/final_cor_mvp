@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Building2, TrendingUp, Shield } from 'lucide-react';
+import { ArrowRight, Building2, TrendingUp } from 'lucide-react';
 
 interface HeroSectionProps {
   onStart: () => void;
@@ -7,61 +7,74 @@ interface HeroSectionProps {
 
 export const HeroSection = ({ onStart }: HeroSectionProps) => {
   return (
-    <section className="relative min-h-screen bg-gradient-hero overflow-hidden">
+    <section className="relative min-h-screen bg-white overflow-hidden">
       {/* Background Pattern */}
       <div className="absolute inset-0 opacity-10">
         <div className="absolute top-20 left-10 w-72 h-72 bg-accent rounded-full blur-3xl animate-pulse-slow" />
-        <div className="absolute bottom-20 right-10 w-96 h-96 bg-accent rounded-full blur-3xl animate-pulse-slow" style={{ animationDelay: '1s' }} />
+        <div
+          className="absolute bottom-20 right-10 w-96 h-96 bg-accent rounded-full blur-3xl animate-pulse-slow"
+          style={{ animationDelay: '1s' }}
+        />
       </div>
 
       <div className="relative container mx-auto px-4 py-20 lg:py-32">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-foreground/10 border border-primary-foreground/20 text-primary-foreground/80 text-sm mb-8 animate-fade-in">
-            <TrendingUp className="w-4 h-4" />
-            <span>AI 기반 기업금융 매칭 시스템</span>
-          </div>
+          <div className="max-w-4xl mx-auto text-center">
+          {/* Logo only */}
+         <div className="animate-fade-in flex justify-center mb-8">
+          <img
+            src="/logo.jpg"
+            alt="서비스 로고"
+            className="w-[500px] md:w-[350px] h-auto object-contain"
+            loading="eager"
+          />
+        </div>
 
           {/* Main Heading */}
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-primary-foreground leading-tight mb-6 animate-slide-up">
-            우리 회사에 맞는{' '}
-            <span className="text-gradient">금융 솔루션</span>을<br />
-            AI가 찾아드립니다
-          </h1>
+         <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold leading-snug text-[#0b1f52] mb-6 animate-slide-up">
+          우리 회사에 맞는{' '}
+          <span className="text-[#01c7a8] text-4xl md:text-5xl lg:text-6xl">
+            금융 솔루션
+          </span>을<br />
+          찾아드립니다
+        </h1>
 
           {/* Subheading */}
-          <p className="text-lg md:text-xl text-primary-foreground/70 max-w-2xl mx-auto mb-10 animate-slide-up" style={{ animationDelay: '0.1s' }}>
+          <p
+            className="text-base md:text-lg text-[#0b1f52] max-w-2xl mx-auto mb-10 animate-slide-up"
+            style={{ animationDelay: '0.1s' }}
+          >
             업종과 지역, 금융 이용 성향만 선택하면<br />
             유사 기업들의 금융 패턴을 분석해 최적의 금융 조합을 제안합니다
           </p>
 
           {/* CTA Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16 animate-slide-up" style={{ animationDelay: '0.2s' }}>
-            <Button variant="hero" onClick={onStart} className="group">
-              금융 니즈 진단 시작하기
+          <div
+            className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-16 animate-slide-up"
+            style={{ animationDelay: '0.2s' }}
+          >
+            <Button variant="hero"  onClick={onStart} className="group">
+              진단 시작하기
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-            </Button>
-            <Button variant="heroOutline">
-              서비스 알아보기
             </Button>
           </div>
 
           {/* Feature Cards */}
-          <div className="grid md:grid-cols-3 gap-6 max-w-3xl mx-auto animate-slide-up" style={{ animationDelay: '0.3s' }}>
+            <div
+            className="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto animate-slide-up"
+            style={{ animationDelay: '0.3s' }}
+          >
             <FeatureCard
-              icon={<Building2 className="w-6 h-6" />}
+              icon={<Building2 className="w-6 h-6 text-white" />}
               title="기업 맞춤형"
               description="업종별, 규모별 특성을 반영한 정확한 분석"
+              background="bg-[#0b1f52]"
             />
+
             <FeatureCard
-              icon={<TrendingUp className="w-6 h-6" />}
+              icon={<TrendingUp className="w-6 h-6 text-white" />}
               title="데이터 기반"
               description="유사 기업들의 실제 금융 이용 패턴 분석"
-            />
-            <FeatureCard
-              icon={<Shield className="w-6 h-6" />}
-              title="신뢰할 수 있는"
-              description="국내 주요 은행 연계 상담 서비스"
+              background="bg-[#0b1f52]"
             />
           </div>
         </div>
@@ -84,16 +97,30 @@ interface FeatureCardProps {
   icon: React.ReactNode;
   title: string;
   description: string;
+  background?: string;
 }
 
-const FeatureCard = ({ icon, title, description }: FeatureCardProps) => {
+const FeatureCard = ({ icon, title, description, background }: FeatureCardProps) => {
   return (
-    <div className="p-6 rounded-xl bg-primary-foreground/5 border border-primary-foreground/10 backdrop-blur-sm hover:bg-primary-foreground/10 transition-all duration-300">
-      <div className="w-12 h-12 rounded-lg bg-accent/20 flex items-center justify-center text-accent mb-4 mx-auto">
+    <div
+      className={`
+        p-6 rounded-xl
+        ${background ?? 'bg-primary-foreground/5'}
+        transition-all duration-300
+        hover:brightness-110
+      `}
+    >
+      <div className="w-12 h-12 rounded-lg bg-white/10 flex items-center justify-center text-white mb-4 mx-auto">
         {icon}
       </div>
-      <h3 className="text-lg font-semibold text-primary-foreground mb-2">{title}</h3>
-      <p className="text-sm text-primary-foreground/60">{description}</p>
+
+      <h3 className="text-lg font-semibold text-white mb-2">
+        {title}
+      </h3>
+
+      <p className="text-sm text-white/90">
+        {description}
+      </p>
     </div>
   );
 };

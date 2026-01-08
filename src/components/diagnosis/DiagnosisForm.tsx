@@ -1,11 +1,22 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { industries, regions } from '@/data/industries';
-import { surveyQuestions, calculateSegment, SegmentType } from '@/data/surveyQuestions';
-import { CompanyInfo } from '@/types/finance';
-import { ArrowLeft, ArrowRight, Building2, MapPin, ClipboardList, Check } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { industries, regions } from "@/data/industries";
+import {
+  surveyQuestions,
+  calculateSegment,
+  SegmentType,
+} from "@/data/surveyQuestions";
+import { CompanyInfo } from "@/types/finance";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  MapPin,
+  ClipboardList,
+  Check,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface DiagnosisFormProps {
   onSubmit: (data: CompanyInfo) => void;
@@ -16,16 +27,16 @@ type Step = 1 | 2 | 3;
 
 export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
   const [step, setStep] = useState<Step>(1);
-  const [formData, setFormData] = useState<Omit<CompanyInfo, 'segment'>>({
-    industry: { major: '', minor: '' },
-    region: { city: '', district: '' },
+  const [formData, setFormData] = useState<Omit<CompanyInfo, "segment">>({
+    industry: { major: "", minor: "" },
+    region: { city: "", district: "" },
     surveyAnswers: {},
   });
 
   const steps = [
-    { id: 1, title: '업종 선택', icon: Building2 },
-    { id: 2, title: '지역 선택', icon: MapPin },
-    { id: 3, title: '금융 성향 진단', icon: ClipboardList },
+    { id: 1, title: "업종 선택", icon: Building2 },
+    { id: 2, title: "지역 선택", icon: MapPin },
+    { id: 3, title: "금융 성향 진단", icon: ClipboardList },
   ];
 
   const handleNext = () => {
@@ -46,9 +57,9 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
   const canProceed = () => {
     switch (step) {
       case 1:
-        return formData.industry.major !== '';
+        return formData.industry.major !== "";
       case 2:
-        return formData.region.city !== '';
+        return formData.region.city !== "";
       case 3:
         return Object.keys(formData.surveyAnswers).length === surveyQuestions.length;
       default:
@@ -77,12 +88,12 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
             <div key={s.id} className="flex items-center">
               <div
                 className={cn(
-                  'flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-300',
+                  "flex items-center gap-2 px-4 py-2 rounded-full transition-all duration-300",
                   step === s.id
-                    ? 'bg-primary text-primary-foreground'
+                    ? "bg-primary text-primary-foreground"
                     : step > s.id
-                    ? 'bg-accent text-accent-foreground'
-                    : 'bg-muted text-muted-foreground'
+                      ? "bg-[#00c7a9]/20 text-[#00c7a9]"
+                      : "bg-muted text-muted-foreground"
                 )}
               >
                 {step > s.id ? (
@@ -90,13 +101,16 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
                 ) : (
                   <s.icon className="w-4 h-4" />
                 )}
-                <span className="text-sm font-medium hidden sm:inline">{s.title}</span>
+                <span className="text-sm font-medium hidden sm:inline">
+                  {s.title}
+                </span>
               </div>
+
               {index < steps.length - 1 && (
                 <div
                   className={cn(
-                    'w-8 h-0.5 mx-2 transition-colors duration-300',
-                    step > s.id ? 'bg-accent' : 'bg-muted'
+                    "w-8 h-0.5 mx-2 transition-colors duration-300",
+                    step > s.id ? "bg-[#00c7a9]" : "bg-muted"
                   )}
                 />
               )}
@@ -112,37 +126,57 @@ export const DiagnosisForm = ({ onSubmit, onBack }: DiagnosisFormProps) => {
               onChange={(industry) => setFormData({ ...formData, industry })}
             />
           )}
+
           {step === 2 && (
             <RegionStep
               value={formData.region}
               onChange={(region) => setFormData({ ...formData, region })}
             />
           )}
+
           {step === 3 && (
             <SurveyStep
               value={formData.surveyAnswers}
-              onChange={(surveyAnswers) => setFormData({ ...formData, surveyAnswers })}
+              onChange={(surveyAnswers) =>
+                setFormData({ ...formData, surveyAnswers })
+              }
             />
           )}
 
-          {/* Navigation */}
           <div className="flex justify-between mt-8 pt-6 border-t border-border">
-            <Button variant="outline" onClick={handlePrev}>
+            {/* 처음으로 / 이전 */}
+            <Button
+              onClick={handlePrev}
+              className={cn(
+                "border border-[#01c7a8]",
+                "text-[#01c7a8] bg-white",
+                "hover:bg-[#01c7a8]/10",
+                "disabled:border-[#01c7a8]/40 disabled:text-[#01c7a8]/40",
+                "transition-colors"
+              )}
+            >
               <ArrowLeft className="w-4 h-4 mr-2" />
-              {step === 1 ? '처음으로' : '이전'}
+              {step === 1 ? "처음으로" : "이전"}
             </Button>
+
             <div className="flex items-center gap-4">
               {step === 3 && (
                 <span className="text-sm text-muted-foreground">
                   {answeredCount}/{surveyQuestions.length} 응답 완료
                 </span>
               )}
+
+              {/* 다음 / 진단 시작 */}
               <Button
-                variant="accent"
                 onClick={handleNext}
                 disabled={!canProceed()}
+                className={cn(
+                  "bg-[#01c7a8] text-white",
+                  "hover:bg-[#01c7a8]/90",
+                  "disabled:bg-[#01c7a8]/40 disabled:cursor-not-allowed"
+                )}
               >
-                {step === 3 ? '진단 시작' : '다음'}
+                {step === 3 ? "진단 시작" : "다음"}
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>
@@ -183,7 +217,7 @@ const IndustryStep = ({ value, onChange }: IndustryStepProps) => {
             <SelectButton
               key={industry.value}
               selected={value.major === industry.value}
-              onClick={() => onChange({ major: industry.value, minor: '' })}
+              onClick={() => onChange({ major: industry.value, minor: "" })}
             >
               {industry.label}
             </SelectButton>
@@ -243,7 +277,7 @@ const RegionStep = ({ value, onChange }: RegionStepProps) => {
             <SelectButton
               key={city.value}
               selected={value.city === city.value}
-              onClick={() => onChange({ city: city.value, district: '' })}
+              onClick={() => onChange({ city: city.value, district: "" })}
             >
               {city.label}
             </SelectButton>
@@ -301,37 +335,43 @@ const SurveyStep = ({ value, onChange }: SurveyStepProps) => {
                 {q.question}
               </h3>
             </div>
+
             <div className="space-y-2 ml-10">
-              {q.options.map((option) => (
-                <div
-                  key={option.type}
-                  onClick={() => onChange({ ...value, [q.id]: option.type })}
-                  className={cn(
-                    'p-4 rounded-xl border-2 cursor-pointer transition-all duration-300',
-                    value[q.id] === option.type
-                      ? 'border-accent bg-accent/10'
-                      : 'border-border hover:border-muted-foreground/30'
-                  )}
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={cn(
-                        'w-5 h-5 mt-0.5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0',
-                        value[q.id] === option.type
-                          ? 'border-accent bg-accent'
-                          : 'border-muted-foreground/30'
-                      )}
-                    >
-                      {value[q.id] === option.type && (
-                        <div className="w-2 h-2 rounded-full bg-accent-foreground" />
-                      )}
+              {q.options.map((option) => {
+                const selected = value[q.id] === option.type;
+
+                return (
+                  <div
+                    key={option.type}
+                    onClick={() => onChange({ ...value, [q.id]: option.type })}
+                    className={cn(
+                      "p-4 rounded-xl border-2 cursor-pointer transition-all duration-300",
+                      selected
+                        ? "border-[#01c7a8] bg-[#01c7a8]/10"
+                        : "border-border hover:border-[#01c7a8]/40"
+                    )}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div
+                        className={cn(
+                          "w-5 h-5 mt-0.5 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0",
+                          selected
+                            ? "border-[#01c7a8] bg-[#01c7a8]"
+                            : "border-[#01c7a8]"
+                        )}
+                      >
+                        {selected && (
+                          <div className="w-2 h-2 rounded-full bg-white" />
+                        )}
+                      </div>
+
+                      <p className="text-foreground leading-relaxed">
+                        {option.description}
+                      </p>
                     </div>
-                    <p className="text-foreground leading-relaxed">
-                      {option.description}
-                    </p>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ))}
@@ -352,10 +392,10 @@ const SelectButton = ({ children, selected, onClick }: SelectButtonProps) => {
       type="button"
       onClick={onClick}
       className={cn(
-        'px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all duration-300',
+        "px-4 py-3 rounded-lg border-2 text-sm font-medium transition-all duration-300",
         selected
-          ? 'border-accent bg-accent/10 text-foreground'
-          : 'border-border bg-card text-muted-foreground hover:border-muted-foreground/30 hover:text-foreground'
+          ? "border-[#00c7a9] bg-[#00c7a9]/10 text-foreground"
+          : "border-border bg-card text-muted-foreground hover:border-[#00c7a9]/40 hover:text-foreground"
       )}
     >
       {children}
